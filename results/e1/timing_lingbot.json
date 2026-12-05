@@ -1,0 +1,240 @@
+{
+ "model": "lingbot",
+ "gpu": "Tesla T4",
+ "torch": "2.8.0+cu128",
+ "dvlt_steps": null,
+ "clips": [
+  {
+   "dataset": "eth3d",
+   "seq": "courtyard",
+   "n": 38,
+   "status": "ok",
+   "infer_s": 14.278,
+   "peak_mem_gb": 8.41
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "delivery_area",
+   "n": 40,
+   "status": "ok",
+   "infer_s": 15.579,
+   "peak_mem_gb": 8.73
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "electro",
+   "n": 39,
+   "status": "ok",
+   "infer_s": 15.164,
+   "peak_mem_gb": 8.6
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "facade",
+   "n": 76,
+   "status": "ok",
+   "infer_s": 43.58,
+   "peak_mem_gb": 13.63
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "kicker",
+   "n": 31,
+   "status": "ok",
+   "infer_s": 11.212,
+   "peak_mem_gb": 12.51
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "office",
+   "n": 26,
+   "status": "ok",
+   "infer_s": 8.798,
+   "peak_mem_gb": 7.02
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "pipes",
+   "n": 14,
+   "status": "ok",
+   "infer_s": 3.898,
+   "peak_mem_gb": 6.68
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "playground",
+   "n": 32,
+   "status": "ok",
+   "infer_s": 11.813,
+   "peak_mem_gb": 7.61
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "relief",
+   "n": 19,
+   "status": "ok",
+   "infer_s": 5.819,
+   "peak_mem_gb": 7.13
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "relief_2",
+   "n": 20,
+   "status": "ok",
+   "infer_s": 6.233,
+   "peak_mem_gb": 6.68
+  },
+  {
+   "dataset": "eth3d",
+   "seq": "terrains",
+   "n": 42,
+   "status": "ok",
+   "infer_s": 17.598,
+   "peak_mem_gb": 8.98
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "chess/seq-03",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.073,
+   "peak_mem_gb": 8.49
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "chess/seq-05",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.105,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "fire/seq-03",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.108,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "fire/seq-04",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.123,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "heads/seq-01",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.127,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "office/seq-02",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.152,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "office/seq-06",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.149,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "office/seq-07",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.166,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "office/seq-09",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.163,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "pumpkin/seq-01",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.185,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "pumpkin/seq-07",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.183,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "redkitchen/seq-03",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.204,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "redkitchen/seq-04",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.197,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "redkitchen/seq-06",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.193,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "redkitchen/seq-12",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.196,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "redkitchen/seq-14",
+   "n": 25,
+   "status": "ok",
+   "infer_s": 10.213,
+   "peak_mem_gb": 7.18
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "stairs/seq-01",
+   "n": 13,
+   "status": "ok",
+   "infer_s": 4.264,
+   "peak_mem_gb": 7.15
+  },
+  {
+   "dataset": "7scenes",
+   "seq": "stairs/seq-04",
+   "n": 13,
+   "status": "ok",
+   "infer_s": 4.271,
+   "peak_mem_gb": 7.14
+  }
+ ]
+}
