@@ -171,10 +171,10 @@ def seven_seqs():
     return out
 
 
-def seven_clip(seq, check=False):
+def seven_clip(seq, check=False, stride=SEVEN_STRIDE):
     root = f"{DATA}/7scenes/{seq}"
     nframes = len(glob.glob(f"{root}/frame-*.color.png"))
-    ids = list(range(0, nframes, SEVEN_STRIDE))
+    ids = list(range(0, nframes, stride))
     H = HEIGHT["7scenes"]
     clip = {"names": np.array([f"frame-{i:06d}" for i in ids]),
             "c2w": np.stack([np.loadtxt(f"{root}/frame-{i:06d}.pose.txt") for i in ids])}
@@ -216,9 +216,28 @@ def main():
     ap.add_argument("--datasets", default="eth3d,7scenes")
     ap.add_argument("--check", action="store_true", help="print GT consistency checks")
     ap.add_argument("--only", default="", help="comma list of sequences to (re)build, e.g. courtyard,chess/seq-03")
+    ap.add_argument("--e2-seq", default="", help="E2: build view-count clips from this 7-Scenes sequence")
+    ap.add_argument("--e2-n", default="8,16,32,64,128,256,512,1000")
     args = ap.parse_args()
     only = set(filter(None, args.only.split(",")))
     index = json.load(open(INDEX)) if os.path.exists(INDEX) else []
+    if args.e2_seq:
+        # E2 (scaling with views): N frames spread evenly over the whole trajectory, so the scene stays the same
+        # and only the view density grows (the "view density" protocol of the ZipMap paper).
+        full = seven_clip(args.e2_seq, stride=1)
+        total = len(full["names"])
+        index = [c for c in index if c["dataset"] != "e2"]
+        for n in [min(int(x), total) for x in args.e2_n.split(",")]:
+            idx = np.unique(np.round(np.linspace(0, total - 1, n)).astype(int))
+            seq = f"{args.e2_seq}/n{len(idx):04d}"
+            path = clip_path("e2", seq)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            np.savez(path, **{k: v[idx] for k, v in full.items()})
+            index.append({"dataset": "e2", "seq": seq, "path": path, "n": int(len(idx))})
+            print(f"e2/{seq}: {len(idx)} frames", flush=True)
+        with open(INDEX, "w") as f:
+            json.dump(index, f, indent=1)
+        return
     for ds in args.datasets.split(","):
         seqs = [s for s in ETH3D_SCENES if s not in ETH3D_DROP_SCENES] if ds == "eth3d" else seven_seqs()
         if only:

@@ -61,9 +61,17 @@ def load_dvlt(steps=None):
     model = DVLT(img_size=504)
     model.load_pretrained(hf_snapshot("nvidia/dvlt"), strict=True)
     model.setup_test(acc)
+    core = model.model  # the DVLT wrapper is not an nn.Module; DVLTModel is
+    # The ray/depth heads are per-frame; decoding in slices of 64 frames gives the same output and keeps
+    # the head's conv input under torch's 32-bit index limit (256 frames fails without it).
+    core.decode_chunk_size = 64
+    print(f"dvlt: k_sampling={core.k_sampling} default inference_steps={core.inference_steps}", flush=True)
     if steps:
+        # inference_steps is only read by the linspace solver; other modes run every block's full range
+        assert core.k_sampling == "linspace", f"K cannot be set at inference with k_sampling={core.k_sampling}"
+        model.inference_steps = steps
         n = 0
-        for m in model.modules():
+        for m in core.modules():
             if hasattr(m, "inference_steps"):
                 m.inference_steps = steps
                 n += 1
@@ -95,14 +103,19 @@ ZIPMAP_CFG = {
 }
 
 
-def load_zipmap():
+def load_zipmap(ckpt=None, use_ema=True):
     from zipmap.models.ZipMap import ZipMap
     from zipmap.utils.pose_enc import pose_encoding_to_extri_intri
 
     model = ZipMap(**ZIPMAP_CFG)
-    sd = torch.load(f"{hf_snapshot('coast01/ZipMap')}/checkpoint_aff_inv.pt", map_location="cpu", weights_only=True)
-    missing, unexpected = model.load_state_dict(sd.get("model", sd), strict=False)
-    print(f"zipmap: missing={len(missing)} unexpected={len(unexpected)}", flush=True)
+    path = ckpt or f"{hf_snapshot('coast01/ZipMap')}/checkpoint_aff_inv.pt"
+    sd = torch.load(path, map_location="cpu", weights_only=True)
+    # our fine-tuned checkpoints (ZipMap trainer) hold "model" and, once EMA has started, "ema"
+    key = "ema" if use_ema and "ema" in sd else "model"
+    sd = sd.get(key, sd)
+    sd = {k.removeprefix("module."): v for k, v in sd.items()}
+    missing, unexpected = model.load_state_dict(sd, strict=False)
+    print(f"zipmap: {path} [{key}] missing={len(missing)} unexpected={len(unexpected)}", flush=True)
     model = model.cuda().eval()
 
     def run(imgs):
@@ -115,18 +128,18 @@ def load_zipmap():
     return run
 
 
-def load_lingbot():
+def load_lingbot(window=64, kf=1):
     from lingbot_map.models.gct_stream import GCTStream
     from lingbot_map.utils.pose_enc import pose_encoding_to_extri_intri
 
     use_sdpa = os.environ.get("LINGBOT_FLASHINFER", "0") != "1"
     model = GCTStream(img_size=518, patch_size=14, enable_3d_rope=True, max_frame_num=1024,
-                      kv_cache_sliding_window=64, kv_cache_scale_frames=8,
+                      kv_cache_sliding_window=window, kv_cache_scale_frames=8,
                       kv_cache_cross_frame_special=True, kv_cache_include_scale_frames=True,
                       use_sdpa=use_sdpa, camera_num_iterations=4)
     ckpt = torch.load(f"{hf_snapshot('robbyant/lingbot-map')}/lingbot-map.pt", map_location="cpu", weights_only=False)
     missing, unexpected = model.load_state_dict(ckpt.get("model", ckpt), strict=False)
-    print(f"lingbot: sdpa={use_sdpa} missing={len(missing)} unexpected={len(unexpected)}", flush=True)
+    print(f"lingbot: window={window} keyframe_interval={kf} sdpa={use_sdpa} missing={len(missing)} unexpected={len(unexpected)}", flush=True)
     model = model.cuda().eval()
     if getattr(model, "aggregator", None) is not None:
         model.aggregator = model.aggregator.to(dtype=amp_dtype())
@@ -134,7 +147,7 @@ def load_lingbot():
     def run(imgs):
         n = imgs.shape[0]
         with torch.no_grad(), torch.amp.autocast("cuda", dtype=amp_dtype()):
-            p = model.inference_streaming(imgs, num_scale_frames=min(8, n - 1), keyframe_interval=1)
+            p = model.inference_streaming(imgs, num_scale_frames=min(8, n - 1), keyframe_interval=kf)
         c2w, K = pose_encoding_to_extri_intri(p["pose_enc"].float(), imgs.shape[-2:])  # camera-to-world (demo.py)
         d = p["depth"][0]
         return {"depth": d[..., 0] if d.ndim == 4 else d, "c2w": c2w[0], "K": K[0], "world": None,
@@ -156,6 +169,10 @@ def main():
     ap.add_argument("--datasets", default="eth3d,7scenes")
     ap.add_argument("--only", default="")
     ap.add_argument("--dvlt-steps", type=int, default=None)
+    ap.add_argument("--lingbot-window", type=int, default=64, help="KV-cache sliding window (frames)")
+    ap.add_argument("--lingbot-kf", type=int, default=1, help="keyframe interval")
+    ap.add_argument("--zipmap-ckpt", default=None, help="fine-tuned checkpoint (default: released weights)")
+    ap.add_argument("--zipmap-no-ema", action="store_true", help="use raw instead of EMA weights")
     args = ap.parse_args()
 
     clips = load_index(args.datasets.split(","))
@@ -165,7 +182,14 @@ def main():
     W = MODEL_WIDTH[args.model]
     print("GPU:", torch.cuda.get_device_name(0), "| torch", torch.__version__, "| clips", len(clips), flush=True)
     t0 = time.time()
-    run = load_dvlt(args.dvlt_steps) if args.model == "dvlt" else LOADERS[args.model]()
+    if args.model == "dvlt":
+        run = load_dvlt(args.dvlt_steps)
+    elif args.model == "zipmap":
+        run = load_zipmap(args.zipmap_ckpt, not args.zipmap_no_ema)
+    elif args.model == "lingbot":
+        run = load_lingbot(args.lingbot_window, args.lingbot_kf)
+    else:
+        run = LOADERS[args.model]()
     print(f"loaded in {time.time() - t0:.1f}s", flush=True)
 
     timing = []
@@ -183,9 +207,13 @@ def main():
         try:
             r = run(imgs)
             torch.cuda.synchronize()
-        except torch.cuda.OutOfMemoryError as e:
+        except Exception as e:  # OOM shows up as OutOfMemoryError or as a RuntimeError from a kernel
+            if "out of memory" not in str(e).lower():
+                raise
             print(f"{c['dataset']}/{c['seq']}: OOM ({len(imgs)} frames)", flush=True)
-            timing.append({"dataset": c["dataset"], "seq": c["seq"], "n": len(imgs), "status": "oom"})
+            timing.append({"dataset": c["dataset"], "seq": c["seq"], "n": len(imgs), "status": "oom",
+                           "peak_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2)})
+            del e
             torch.cuda.empty_cache()
             continue
         dt, mem = time.time() - t, torch.cuda.max_memory_allocated() / 1e9
@@ -204,7 +232,7 @@ def main():
         print(f"{c['dataset']}/{c['seq']}: n={len(imgs)} {dt:.2f}s {mem:.1f}GB depth{depth.shape} "
               f"median {np.median(depth):.3f}", flush=True)
     meta = {"model": args.model, "gpu": torch.cuda.get_device_name(0), "torch": torch.__version__,
-            "dvlt_steps": args.dvlt_steps, "clips": timing}
+            "dvlt_steps": args.dvlt_steps, "lingbot_window": args.lingbot_window, "lingbot_kf": args.lingbot_kf, "zipmap_ckpt": args.zipmap_ckpt, "clips": timing}
     os.makedirs(args.out, exist_ok=True)
     with open(f"{args.out}/timing_{args.datasets.replace(',', '_')}.json", "w") as f:
         json.dump(meta, f, indent=1)

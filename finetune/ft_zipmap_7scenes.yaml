@@ -1,0 +1,197 @@
+# Fine-tune ZipMap (affine-invariant checkpoint) on 7-Scenes TrainSplit. Based on ZipMap's
+# default_stage3_hi_res_dynamic_aff_inv.yaml (same model, losses and optimiser); data, sizes and
+# distributed settings changed for one H100. finetune.sbatch copies this file into ZipMap/training/config/.
+defaults:
+  - default_dataset.yaml
+  - _self_
+exp_name: ft_zipmap_7scenes
+img_size: 518
+
+num_workers: 8
+seed_value: 42
+accum_steps: 1
+patch_size: 14
+val_epoch_freq: 1000        # no validation loop; we evaluate with our own pipeline afterwards
+max_img_per_gpu: 24
+max_img_per_gpu_val: 24
+
+limit_train_batches: 200
+limit_val_batches: 2
+max_epochs: 10
+base_data_dir: /proj/uppmax2026-1-299/jimcai/task3/data
+min_num_images: 24
+
+debug: False
+
+model:
+  _target_: zipmap.models.ZipMap.ZipMap
+  enable_camera: True
+  enable_depth: True
+  enable_local_point: True
+  other_config:
+    use_gradient_checkpointing_local_point: True
+    use_gradient_checkpointing_depth: True
+    affine_invariant: True
+  ttt_config:
+    ttt_mode: True
+    params:
+      bias: True
+      head_dim: 1024
+      inter_multi: 2
+      base_lr: 0.01
+      muon_update_steps: 5
+      use_gate_fn: True
+    init_ttt_from_pretrained: True
+
+logging:
+  base_log_dir: /proj/uppmax2026-1-299/jimcai/task3/runs/e7_ft
+  log_dir: ${logging.base_log_dir}
+  log_visuals: False
+  log_freq: 10
+  exp_name: ${exp_name}
+  log_level_primary: INFO
+  log_level_secondary: ERROR
+  log_visual_frequency:
+    train: 100000
+    val: 100000
+  visuals_keys_to_log:
+    train:
+      keys_to_log: [depth]
+    val:
+      keys_to_log: [depth]
+  all_ranks: False
+  logging_writer:   # no key file on Pelle: the logger reports it and runs without wandb
+    _target_: train_utils.wandb_writer.WandBLogger
+    project: ZipMap
+    name: ${exp_name}
+    dir: ${logging.base_log_dir}
+    api_key_path: /nonexistent/wandb_key.yaml
+  scalar_keys_to_log:
+    train:
+      keys_to_log: [loss_objective, loss_camera, loss_T, loss_R, loss_FL, loss_conf_depth, loss_reg_depth,
+                    loss_grad_depth, loss_local_pts, loss_local_pts_normal]
+    val:
+      keys_to_log: [loss_objective, loss_camera, loss_conf_depth, loss_local_pts]
+
+checkpoint:
+  save_dir: ${logging.base_log_dir}/${exp_name}/ckpts
+  save_freq: 5
+  resume_checkpoint_path: ???   # set on the command line (the released checkpoint_aff_inv.pt)
+  re_init_train: True
+  strict: False
+
+loss:
+  _target_: full_loss.Full_MultitaskLoss
+  camera:
+    affine_invariant: True
+    weight: 5.0
+    loss_type: "l1"
+  depth:
+    weight: 1.0
+    gradient_loss_fn: "grad"
+    valid_range: 0.98
+  local_point:
+    weight: 1.0
+  track: null
+
+optim:
+  param_group_modifiers: False
+  optimizer:
+    _target_: torch.optim.AdamW
+    lr: 1e-5
+    weight_decay: 0.05
+  amp:
+    enabled: True
+    amp_dtype: bfloat16
+  gradient_clip:
+    _target_: train_utils.gradient_clip.GradientClipper
+    configs:
+      - module_name: ["aggregator"]
+        max_norm: 1.0
+        norm_type: 2
+      - module_name: ["depth_head"]
+        max_norm: 1.0
+        norm_type: 2
+      - module_name: ["camera_head"]
+        max_norm: 1.0
+        norm_type: 2
+      - module_name: ["local_point_head"]
+        max_norm: 1.0
+        norm_type: 2
+  ema:
+    enabled: True
+    decay: 0.999
+    start_step: 200
+    update_interval: 1
+    device: null
+  options:
+    lr:
+      - scheduler:
+          _target_: fvcore.common.param_scheduler.CompositeParamScheduler
+          schedulers:
+            - _target_: fvcore.common.param_scheduler.LinearParamScheduler
+              start_value: 1e-8
+              end_value: 1e-5
+            - _target_: fvcore.common.param_scheduler.CosineParamScheduler
+              start_value: 1e-5
+              end_value: 1e-8
+          lengths: [0.05, 0.95]
+          interval_scaling: ['rescaled', 'rescaled']
+
+distributed:
+  use_fsdp: False   # one GPU: plain DDP with a single process
+  backend: nccl
+  comms_dtype: None
+  find_unused_parameters: False
+  timeout_mins: 30
+  gradient_as_bucket_view: True
+  bucket_cap_mb: 25
+  broadcast_buffers: True
+
+cuda:
+  cudnn_deterministic: False
+  cudnn_benchmark: False
+  allow_tf32: True
+
+data:
+  train:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: ${num_workers}
+    max_img_per_gpu: ${max_img_per_gpu}
+    persistent_workers: True
+    prefetch_factor: 2
+    common_config:
+      img_size: ${img_size}
+      patch_size: ${patch_size}
+      debug: ${debug}
+      repeat_batch: False
+      img_nums: [4, 24]
+      augs:
+        aspects: [0.6, 1.0]   # 7-Scenes is 4:3 (test input 518x378)
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      dataset_configs:
+        - _target_: sevenscenes.SevenScenesDataset
+          split: train
+          SEVENSCENES_DIR: ${base_data_dir}/7scenes
+          min_num_images: ${min_num_images}
+          len_train: 20000
+          max_interval: 40
+  val:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: 2
+    max_img_per_gpu: ${max_img_per_gpu_val}
+    common_config:
+      img_size: ${img_size}
+      patch_size: ${patch_size}
+      img_nums: [24, 24]
+      debug: ${debug}
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      dataset_configs:
+        - _target_: sevenscenes.SevenScenesDataset
+          split: train   # validation loss on train sequences only; the test split stays unseen
+          SEVENSCENES_DIR: ${base_data_dir}/7scenes
+          min_num_images: ${min_num_images}
+          len_train: 50
+          max_interval: 40

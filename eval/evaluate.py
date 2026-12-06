@@ -77,6 +77,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp", required=True)
     ap.add_argument("--models", default="pi3,dvlt,zipmap,lingbot")
+    ap.add_argument("--pixel-stride", type=int, default=1)
     args = ap.parse_args()
     rng = np.random.default_rng(0)
     rows = []
@@ -91,11 +92,17 @@ def main():
             seq = os.path.basename(pf)[:-4].replace("__", "/")
             pr, gt = np.load(pf), np.load(clip_path(ds, seq))
             gd, K, c2w = gt[f"depth_{W}"], gt[f"K_{W}"], gt["c2w"]
-            if ds == "7scenes":
+            if ds in ("7scenes", "e2"):
                 gd = np.where(gd < 10, gd, 0)
-            pd, pw = pr["depth"], pr["world"].astype(np.float32)
-            valid = (gd > 0) & np.isfinite(pd) & (pd > 0) & np.all(np.isfinite(pw), -1)
+            pd, pw = pr["depth"], pr["world"]
+            st = args.pixel_stride
+            if st > 1:  # long sequences: score every st-th pixel in x and y to bound memory
+                gd, pd, pw = gd[:, ::st, ::st], pd[:, ::st, ::st], pw[:, ::st, ::st]
+                K = K.copy()
+                K[:, :2, :] /= st  # pixel (x, y) of the strided grid is (st*x, st*y) of the full one
             gw = unproject(gd, K, c2w)
+            pw = pw.astype(np.float32)
+            valid = (gd > 0) & np.isfinite(pd) & (pd > 0) & np.all(np.isfinite(pw), -1)
             row = {"model": m, "dataset": ds, "seq": seq, "n": len(gd)}
             row.update(depth_metrics(pd, gd, valid))
             row.update(point_metrics(pw, gw, gd, valid, rng))

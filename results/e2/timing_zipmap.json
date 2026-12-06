@@ -1,0 +1,71 @@
+{
+ "model": "zipmap",
+ "gpu": "NVIDIA H100 NVL",
+ "torch": "2.6.0+cu124",
+ "dvlt_steps": null,
+ "clips": [
+  {
+   "dataset": "e2",
+   "seq": "office/seq-09/n0008",
+   "n": 8,
+   "status": "ok",
+   "infer_s": 0.331,
+   "peak_mem_gb": 9.37
+  },
+  {
+   "dataset": "e2",
+   "seq": "office/seq-09/n0016",
+   "n": 16,
+   "status": "ok",
+   "infer_s": 0.455,
+   "peak_mem_gb": 9.72
+  },
+  {
+   "dataset": "e2",
+   "seq": "office/seq-09/n0032",
+   "n": 32,
+   "status": "ok",
+   "infer_s": 0.728,
+   "peak_mem_gb": 10.69
+  },
+  {
+   "dataset": "e2",
+   "seq": "office/seq-09/n0064",
+   "n": 64,
+   "status": "ok",
+   "infer_s": 1.436,
+   "peak_mem_gb": 13.96
+  },
+  {
+   "dataset": "e2",
+   "seq": "office/seq-09/n0128",
+   "n": 128,
+   "status": "ok",
+   "infer_s": 2.768,
+   "peak_mem_gb": 20.5
+  },
+  {
+   "dataset": "e2",
+   "seq": "office/seq-09/n0256",
+   "n": 256,
+   "status": "ok",
+   "infer_s": 5.469,
+   "peak_mem_gb": 33.57
+  },
+  {
+   "dataset": "e2",
+   "seq": "office/seq-09/n0512",
+   "n": 512,
+   "status": "ok",
+   "infer_s": 10.946,
+   "peak_mem_gb": 59.72
+  },
+  {
+   "dataset": "e2",
+   "seq": "office/seq-09/n1000",
+   "n": 1000,
+   "status": "oom",
+   "peak_mem_gb": 96.63
+  }
+ ]
+}
