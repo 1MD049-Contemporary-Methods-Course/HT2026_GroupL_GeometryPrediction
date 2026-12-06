@@ -56,3 +56,12 @@ so the baseline between views and the pair difficulty differ). Same ranking, sim
   quadratic scaling; LingBot-Map is the slowest here (a per-frame streaming loop, built for long video at a
   steady frame rate, not for short batches). E2 measures the curves properly.
 - Differences also reflect training data and budgets, not only architecture.
+
+## Qualitative: courtyard point clouds
+
+![ETH3D courtyard, four models](e1_courtyard.png)
+
+`eval/render_views.py`: each model's world points Sim(3)-aligned to GT, the 70 % most confident pixels kept,
+all rendered from the same virtual camera. ZipMap gives the most complete facade; DVLT has holes where its
+confidence filter removes windows and part of the roof; π3 shows scattered dark and white dots; LingBot-Map
+smears the roof and adds a ghost plane.

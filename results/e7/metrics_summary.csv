@@ -1,0 +1,3 @@
+model,dataset,seqs,failed,depth_absrel,depth_delta1,pts_relerr,pts_inlier3,auc3,auc30,rre_med,rte_med,ate,infer_s,peak_mem_gb
+zipmap,7scenes,18,0,0.0223,0.9874,0.0317,0.7413,0.3013,0.878,1.6839,2.5636,0.0429,8.2005,10.3183
+zipmap,eth3d,11,0,0.0558,0.975,0.0914,0.2182,0.1159,0.7518,3.0171,5.0525,0.3979,9.8433,10.7596
