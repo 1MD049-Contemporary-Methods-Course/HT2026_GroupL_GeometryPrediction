@@ -16,8 +16,11 @@ import os
 
 import numpy as np
 
-ROOT = "/proj/uppmax2026-1-299/jimcai/task3"
-DATA = f"{ROOT}/data"
+ROOT = "/proj/uppmax2026-1-299/jimcai/task3"  # shared envs and model weights (read-only for other users)
+# Where clips (data/clips) and run outputs go. Other project members set T3_WORK to a directory of their own,
+# since ROOT is not writable for them; see docs/own_video_zh.md.
+WORK = os.environ.get("T3_WORK", ROOT)
+DATA = f"{WORK}/data"
 CLIPS = f"{DATA}/clips"
 INDEX = f"{CLIPS}/index.json"
 WIDTHS = (518, 504)  # 518: pi3, zipmap, lingbot (patch 14, VGGT family); 504: dvlt
